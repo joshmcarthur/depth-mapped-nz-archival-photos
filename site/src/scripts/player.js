@@ -9,6 +9,7 @@ const main = document.querySelector('main'), canvas = $('view'), tiles = $('tile
 const clamp = x => Math.max(-1, Math.min(1, x));
 const beside = (id, by) => order[(order.indexOf(id) + by + order.length) % order.length];
 const path = id => `/photo/${id}/`;
+const busy = on => { $('loading').textContent = on ? 'Loading…' : ''; };
 
 $('all').onclick = () => {
   tiles.showModal();
@@ -74,6 +75,7 @@ async function go(id, how) {
   const turn = ++play.turn;
   shown = id;
   play.loading = true;
+  busy(true);
   let scene;
   try {
     scene = await get(id);
@@ -83,6 +85,7 @@ async function go(id, how) {
     return;
   }
   if (turn !== play.turn) return;
+  busy(false);
   Object.assign(play, { loading: false, from: current, fromCam: play.cam, mix: 0, phase: 0, cam: [0, 0] });
   current = scene;
   if (how) history[how](null, '', path(id));
@@ -122,6 +125,8 @@ function tick(time) {
   requestAnimationFrame(tick);
   advance(time);
   renderer.render({ ...play, current });
+  // The canvas takes over once it has something to show.
+  main.classList.add('live');
   mark();
   if (!panel.hidden) $('camera').textContent = play.cam.map(c => (c >= 0 ? '+' : '') + c.toFixed(3)).join(', ');
 }
@@ -188,16 +193,21 @@ function showData(open) {
 
 async function start() {
   renderer = createRenderer(canvas);
-  if (!renderer) return;
+  if (!renderer) return main.classList.add('still');
+  busy(true);
   current = await get(shown);
   controls();
   describe(shown);
   near();
-  main.classList.add('live');
+  busy(false);
   for (const node of document.querySelectorAll('#player [hidden]')) node.removeAttribute('hidden');
   stir();
   requestAnimationFrame(tick);
 }
 
-// Without the player the still photograph and the links remain.
-start().catch(e => console.error(e));
+// Without the player the still photograph, shown whole, and the links remain.
+start().catch(e => {
+  main.classList.add('still');
+  busy(false);
+  console.error(e);
+});

@@ -13,6 +13,8 @@ export DIGITALNZ_API_KEY=...   # optional: raises the shared rate limit
 
 Parallax scenes also need [uv](https://docs.astral.sh/uv/), which installs the Python side by itself. The first run downloads about 300 MB of models, plus PyTorch.
 
+The site needs Node 22 or later: `npm --prefix site install`.
+
 ## Use
 
 ```sh
@@ -42,6 +44,19 @@ To make a scene from any photograph: `uv run parallax/build.py photo.jpg out_fol
 5. **Parallax.** Depth Anything V2 Small estimates depth, LaMa fills in what is hidden behind foreground edges, and `movement` in `build.py` works out how far the viewpoint can shift before too much of the picture is invented. Each scene is one HTML file that opens without a server, with a button that shows the invented areas. `scenes.score` ranks how much parallax there is: aerials and flat views score near zero, foliage scores high.
 
 Known weak spots: faint halos around dark figures against a pale sky, and plate edges or mounts that `trim` misses, which get read as something close to the camera.
+
+## The site
+
+A static [Astro](https://astro.build/) site in `site/`: the photograph fills the page, moving in a slow orbit, with every other one a tile away.
+
+```sh
+npm --prefix site run dev       # http://localhost:4321
+npm --prefix site run build     # to site/dist
+```
+
+`site/src/gallery.json` names the groups and the photographs in each, in the order they play. Each one needs a scene in `data/scenes/`; running or building the site copies those scenes to `site/public/scenes/`, which is not committed. The site therefore builds only where the scenes are.
+
+It is not published. Pages ask search engines not to index them, and the rights below need settling first.
 
 ## Being a good guest
 

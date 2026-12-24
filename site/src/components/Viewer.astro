@@ -20,7 +20,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
   <title>{scene.title}</title>
 </head>
 <body>
-  <main data-id={id}>
+  <main data-id={id} style={`--a:${scene.width / scene.height}`}>
     <img id="photo" src={`/scenes/${id}/photo.jpg`} alt={scene.title} width={scene.width} height={scene.height}>
     <canvas id="view" role="img" aria-label={scene.title}></canvas>
     <p id="credit">
@@ -28,6 +28,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
       <span>{[scene.date, scene.credit].filter(Boolean).join(' · ')}</span>
       {/^https?:/.test(scene.url ?? '') && <a href={scene.url}>Record</a>}
     </p>
+    <p id="loading" role="status"></p>
   </main>
   <nav id="player" aria-label="Photographs">
     <button id="all" aria-label="All photographs" aria-haspopup="dialog">
@@ -95,6 +96,14 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
   [hidden] { display: none !important; }
   #photo, #view { display: block; width: 100vw; height: 100dvh; }
   #photo { object-fit: contain; }
+  /* Where the player is coming, the still photograph is sized as the canvas will draw it, so nothing jumps. */
+  @media (scripting: enabled) {
+    main:not(.still) #photo { position: fixed; top: 50%; left: 50%; width: min(125vw, 125dvh * var(--a), max(100vw, 100dvh * var(--a))); height: auto; transform: translate(-50%, -50%) scale(1.02); }
+  }
+  #loading { position: fixed; top: 12px; left: 16px; margin: 0; font-size: 12px; color: var(--soft); text-shadow: 0 0 4px #000; }
+  /* Only a wait worth mentioning is mentioned. */
+  #loading:not(:empty) { animation: appear .2s .4s both; }
+  @keyframes appear { from { opacity: 0; } }
   /* The canvas takes over from the still photograph once the first scene has loaded. */
   #view { position: fixed; inset: 0; visibility: hidden; touch-action: none; cursor: grab; }
   .live #view { visibility: visible; }
