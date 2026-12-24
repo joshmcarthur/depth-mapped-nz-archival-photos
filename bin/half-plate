@@ -1,0 +1,106 @@
+#!/usr/bin/env ruby
+require "bundler/setup"
+$LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+require "half_plate"
+require "optparse"
+
+$stdout.sync = true
+DATA_DIR = ENV.fetch("HALF_PLATE_DATA", File.expand_path("../data", __dir__))
+USAGE = <<~TEXT
+  half-plate crawl [--free-only] [--with-aerials] [--with-art] [--text WORDS] [--pages N] [--restart]
+  half-plate stats
+  half-plate search [filters] [--limit N]
+  half-plate list NAME [filters]      save a search as a list (no filters: show it)
+  half-plate lists
+  half-plate download NAME [--limit N] [--width PX|max] [--in-order] [--all-pages]
+  half-plate parallax NAME [--limit N] [--redo]
+
+  Filters: --text WORDS --from YEAR --to YEAR --format TEXT --not-format TEXT --usage TEXT
+TEXT
+
+options = {}
+query = {}
+parser = OptionParser.new do |o|
+  o.banner = USAGE
+  o.on("--free-only") { options[:free_only] = true }
+  o.on("--with-aerials") { options[:aerials] = true }
+  o.on("--with-art") { options[:art] = true }
+  o.on("--redo") { options[:redo] = true }
+  o.on("--restart") { options[:restart] = true }
+  o.on("--pages N", Integer) { |v| options[:pages] = v }
+  o.on("--limit N", Integer) { |v| options[:limit] = v }
+  o.on("--width PX", /\A(?:max|[1-9]\d*)\z/) { |v| options[:width] = v }
+  o.on("--in-order") { options[:in_order] = true }
+  o.on("--all-pages") { options[:all_pages] = true }
+  o.on("--text WORDS") { |v| query[:text] = v }
+  o.on("--from YEAR", Integer) { |v| query[:from] = v }
+  o.on("--to YEAR", Integer) { |v| query[:to] = v }
+  o.on("--format TEXT") { |v| query[:format] = v }
+  o.on("--not-format TEXT") { |v| query[:not_format] = v }
+  o.on("--usage TEXT") { |v| query[:usage] = v }
+end
+
+show = lambda do |rows|
+  rows.each { |r| puts "#{r["id"]}  #{r["display_date"] || r["year"] || "undated"}  #{r["title"]}" }
+end
+
+begin
+  command, name = parser.parse(ARGV)
+  store = HalfPlate::Store.new(File.join(DATA_DIR, "corpus.sqlite3"))
+
+  case command
+  when "crawl"
+    filters = HalfPlate::Crawler::TURNBULL.dup
+    filters.merge!(HalfPlate::Crawler::FREE_TO_USE) if options[:free_only]
+    filters["text"] = query[:text] if query[:text]
+    filters.merge!(HalfPlate::Crawler::NOT_ART) unless options[:art]
+    skip_formats = []
+    skip_formats << "aerial" unless options[:aerials]
+    skip_formats << "cartoon" unless options[:art]
+    result = HalfPlate::Crawler.new(store: store, skip_formats: skip_formats).call(filters, max_pages: options[:pages], restart: options[:restart])
+    puts "#{result[:stored]} stored, #{result[:skipped]} skipped, #{result[:pages]} pages"
+    puts result[:finished] ? "Crawl complete." : "Not finished: run the same command to carry on."
+  when "stats"
+    puts "#{store.count} records, #{store.db.get_first_value("SELECT count(*) FROM skipped")} skipped, " \
+         "#{store.db.get_first_value("SELECT count(*) FROM images")} images downloaded, " \
+         "#{store.db.get_first_value("SELECT count(*) FROM scenes")} scenes"
+    store.db.execute("SELECT reason, count(*) AS n FROM skipped GROUP BY 1 ORDER BY 2 DESC").each { |row| puts "  skipped, #{row["reason"]}: #{row["n"]}" }
+    store.db.execute("SELECT year / 10 * 10 AS decade, count(*) AS n FROM records GROUP BY 1 ORDER BY 1").each do |row|
+      puts "  #{row["decade"] ? "#{row["decade"]}s" : "undated"}: #{row["n"]}"
+    end
+  when "search"
+    show.(store.search(query, limit: options[:limit] || 20))
+    puts "#{store.count(query)} in total"
+  when "list"
+    abort USAGE unless name
+    store.save_list(name, query) if query.any?
+    saved = store.list(name)
+    show.(store.search(saved, limit: options[:limit] || 20))
+    puts "#{name}: #{store.count(saved)} records  #{saved}"
+  when "lists"
+    store.lists.each { |row| puts "#{row["name"]}  #{row["query"]}" }
+  when "download"
+    abort USAGE unless name
+    width = options[:width] || "2048"
+    records = store.search(store.list(name), limit: options[:limit] || 20, shuffle: !options[:in_order], without_width: options[:all_pages] ? nil : width)
+    saved = HalfPlate::Downloader.new(store: store, root: DATA_DIR).call(records, width: width, all_pages: options[:all_pages])
+    puts "#{saved} images saved in #{File.join(DATA_DIR, "images")}"
+  when "parallax"
+    abort USAGE unless name
+    parallax = HalfPlate::Parallax.new(store: store, root: DATA_DIR)
+    pairs = parallax.pending(store.list(name), limit: options[:limit] || 20, redo_all: options[:redo])
+    if pairs.any?
+      puts "#{parallax.call(pairs)} scenes made. Open #{File.join(DATA_DIR, "scenes", "index.html")}"
+    elsif parallax.pending(store.list(name), limit: 1, redo_all: true).any?
+      puts "Every downloaded photograph in #{name} already has a scene. --redo makes them again."
+    else
+      abort "Nothing to do. Download some of #{name} first."
+    end
+  else
+    abort USAGE
+  end
+rescue HalfPlate::Error, OptionParser::ParseError => e
+  abort e.message
+rescue Interrupt
+  abort "\nStopped. Run the same command to carry on."
+end

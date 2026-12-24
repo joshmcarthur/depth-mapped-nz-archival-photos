@@ -1,0 +1,10 @@
+/data/
+/.bundle/
+/vendor/bundle/
+__pycache__/
+.DS_Store
+.env
+/site/node_modules/
+/site/dist/
+/site/.astro/
+/site/public/scenes/
