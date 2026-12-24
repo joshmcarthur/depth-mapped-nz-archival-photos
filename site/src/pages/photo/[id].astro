@@ -1,0 +1,7 @@
+---
+import Viewer from '../../components/Viewer.astro';
+import groups from '../../gallery.json';
+
+export const getStaticPaths = () => groups.flatMap(group => group.photos).map(id => ({ params: { id: String(id) } }));
+---
+<Viewer id={Number(Astro.params.id)} />

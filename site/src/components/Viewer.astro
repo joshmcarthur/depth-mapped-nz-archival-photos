@@ -1,0 +1,107 @@
+---
+// One photograph filling the page, with every other one behind the tiles button.
+import { readFileSync } from 'node:fs';
+import groups from '../gallery.json';
+
+const { id } = Astro.props;
+const info = photo => JSON.parse(readFileSync(`public/scenes/${photo}/scene.json`, 'utf8'));
+const scene = info(id);
+const order = groups.flatMap(group => group.photos);
+const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % order.length]}/`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{scene.title}</title>
+</head>
+<body>
+  <main>
+    <img id="photo" src={`/scenes/${id}/photo.jpg`} alt={scene.title} width={scene.width} height={scene.height}>
+    <p id="credit">
+      <strong title={scene.title}>{scene.title}</strong>
+      <span>{[scene.date, scene.credit].filter(Boolean).join(' · ')}</span>
+      {/^https?:/.test(scene.url ?? '') && <a href={scene.url}>Record</a>}
+    </p>
+  </main>
+  <nav id="player" aria-label="Photographs">
+    <button id="all" aria-label="All photographs" aria-haspopup="dialog">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z" /></svg>
+    </button>
+    <a id="prev" href={beside(-1)} aria-label="Previous">‹</a>
+    <a id="next" href={beside(1)} aria-label="Next">›</a>
+  </nav>
+  <dialog id="tiles" aria-label="All photographs">
+    <button id="shut" aria-label="Close">✕</button>
+    <div id="groups">
+      {groups.map(group => (
+        <h2>{group.name}</h2>
+        <div class="grid">
+          {group.photos.map(photo => {
+            const s = info(photo);
+            return (
+              <a href={`/photo/${photo}/`} title={s.title} style={`--a:${s.width / s.height}`} aria-current={photo === id ? 'page' : undefined}>
+                <img src={`/scenes/${photo}/thumb.jpg`} alt={s.title} loading="lazy">
+              </a>
+            );
+          })}
+        </div>
+      ))}
+      <p class="note">Depth is estimated by software, not measured. Areas hidden from the camera are filled by AI.</p>
+    </div>
+  </dialog>
+  <script>
+    const tiles = document.querySelector('#tiles');
+    document.querySelector('#all').onclick = () => {
+      tiles.showModal();
+      const here = tiles.querySelector('[aria-current]');
+      here?.focus({ preventScroll: true });
+      here?.scrollIntoView({ block: 'center' });
+    };
+    document.querySelector('#shut').onclick = () => tiles.close();
+    addEventListener('keydown', e => {
+      if (tiles.open) return;
+      if (e.key === 'ArrowLeft') location.href = document.querySelector('#prev').href;
+      if (e.key === 'ArrowRight') location.href = document.querySelector('#next').href;
+    });
+  </script>
+</body>
+</html>
+
+<style is:global>
+  :root { color-scheme: dark; --bg: #100e0c; --ink: #f3ead9; --soft: #b9ad99; --hot: #f0b43c; --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; overflow: hidden; }
+  button { font: inherit; border: 0; padding: 0; background: none; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+  #photo { display: block; width: 100vw; height: 100dvh; object-fit: contain; }
+  #credit { position: fixed; inset: auto 0 0; margin: 0; padding: 32px 200px 14px 16px; font-size: 12px; color: var(--soft); background: linear-gradient(transparent, #000a); }
+  #credit strong { display: block; font: 600 16px/1.3 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #credit a { color: inherit; margin-left: 8px; }
+  #player { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 2px; }
+  #player > * { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #0006; color: inherit; text-decoration: none; }
+  #player svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.25; }
+  dialog { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 64px 16px 24px; border: 0; background: #100e0ce8; color: var(--ink); overflow-y: auto; }
+  dialog::backdrop { background: none; }
+  #shut { position: fixed; z-index: 1; top: 12px; right: 16px; width: 40px; height: 40px; border-radius: 50%; background: #0009; }
+  #groups { max-width: 1400px; margin: auto; }
+  #groups h2 { margin: 28px 0 12px; font: 600 20px/1.2 var(--serif); }
+  #groups h2:first-child { margin-top: 0; }
+  .note { margin: 32px 0 0; color: var(--soft); font-size: 13px; }
+  /* Each tile keeps its picture's shape: it grows and shrinks in proportion to it, so nothing is cropped. */
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .grid a { flex: var(--a) 1 calc(var(--a) * 150px); aspect-ratio: var(--a); }
+  .grid::after { content: ''; flex: 100 0 0; }
+  .grid img { display: block; width: 100%; height: 100%; opacity: .85; }
+  .grid a:hover img, .grid a:focus-visible img, .grid [aria-current] img { opacity: 1; }
+  .grid [aria-current] { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media (max-width: 600px) {
+    #player { top: 12px; bottom: auto; }
+    #credit { padding-right: 16px; }
+    dialog { padding-inline: 10px; }
+    .grid { gap: 6px; }
+    .grid a { flex-basis: calc(var(--a) * 90px); }
+  }
+</style>
