@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import groups from '../gallery.json';
 
 const { id } = Astro.props;
+const SITE = 'Depth-mapped NZ archival photos';
 const info = photo => JSON.parse(readFileSync(`public/scenes/${photo}/scene.json`, 'utf8'));
 const scene = info(id);
 const order = groups.flatMap(group => group.photos);
 // What the player needs about every photograph, so that it can change pictures without loading a page.
-const data = JSON.stringify({ order, scenes: Object.fromEntries(order.map(photo => [photo, info(photo)])) }).replace(/</g, '\\u003c');
+const data = JSON.stringify({ site: SITE, order, scenes: Object.fromEntries(order.map(photo => [photo, info(photo)])) }).replace(/</g, '\\u003c');
 const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % order.length]}/`;
 ---
 <!doctype html>
@@ -17,7 +18,8 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>{scene.title}</title>
+  <title>{`${scene.title} · ${SITE}`}</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
   <main data-id={id} style={`--a:${scene.width / scene.height}`}>
@@ -26,7 +28,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
     <p id="credit">
       <strong title={scene.title}>{scene.title}</strong>
       <span>{[scene.date, scene.credit].filter(Boolean).join(' · ')}</span>
-      {/^https?:/.test(scene.url ?? '') && <a href={scene.url}>Record</a>}
+      {/^https?:/.test(scene.url ?? '') && <a href={scene.url}>Library record</a>}
     </p>
     <p id="loading" role="status"></p>
   </main>
@@ -50,20 +52,25 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
     <div class="modes">
       <button data-mode="photo" aria-pressed="true">Photograph</button>
       <button data-mode="depth" aria-pressed="false">Depth map</button>
-      <button data-mode="filled" aria-pressed="false">AI-filled</button>
+      <button data-mode="filled" aria-pressed="false">Filled in</button>
     </div>
     <dl>
-      <dt>Camera now (x, y)</dt><dd id="camera"></dd>
-      <dt>Camera travel</dt><dd id="range"></dd>
-      <dt>Parallax score</dt><dd id="score"></dd>
-      <dt>Filled behind edges</dt><dd id="invented"></dd>
-      <dt>Picture</dt><dd id="size"></dd>
+      <dt>View position (x, y)</dt><dd id="camera"></dd>
+      <dt>How far the view moves</dt><dd id="range"></dd>
+      <dt>Depth score</dt><dd id="score"></dd>
+      <dt>Share filled in</dt><dd id="invented"></dd>
+      <dt>Size</dt><dd id="size"></dd>
     </dl>
-    <p>Depth is estimated by software (Depth Anything V2). Hidden ground is painted by AI (LaMa). Orange marks it where the camera uncovers it.</p>
+    <p>Two small machine-learning models do the work: Depth Anything V2 Small for the depth, and LaMa for filling gaps. Move the view and the filled-in bits show up in orange.</p>
   </section>
   <dialog id="tiles" aria-label="All photographs">
     <button id="shut" aria-label="Close">✕</button>
     <div id="groups">
+      <header>
+        <h1>{SITE}</h1>
+        <p>Old photos you can move around.</p>
+        <p>These photographs are from the Alexander Turnbull Library. A small machine-learning model guesses how far away everything in each one is, so the picture can be pulled apart into layers and you can move around things a little. There's nothing behind them in the original, so a second model, called a 'filler', fills in those gaps based on the surrounding image.</p>
+      </header>
       {groups.map(group => (
         <h2>{group.name}</h2>
         <div class="grid">
@@ -77,7 +84,6 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
           })}
         </div>
       ))}
-      <p class="note">Depth is estimated by software, not measured. Areas hidden from the camera are filled by AI.</p>
     </div>
   </dialog>
   <script type="application/json" id="scenes" is:inline set:html={data}></script>
@@ -134,8 +140,10 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
   #shut { position: fixed; z-index: 1; top: 12px; right: 16px; width: 40px; height: 40px; border-radius: 50%; background: #0009; }
   #groups { max-width: 1400px; margin: auto; }
   #groups h2 { margin: 28px 0 12px; font: 600 20px/1.2 var(--serif); }
-  #groups h2:first-child { margin-top: 0; }
-  .note { margin: 32px 0 0; color: var(--soft); font-size: 13px; }
+  #groups header { max-width: 65ch; margin-bottom: 36px; }
+  #groups h1 { margin: 0 0 4px; font: 600 26px/1.2 var(--serif); }
+  #groups header p { margin: 0 0 10px; color: var(--soft); }
+  #groups header h1 + p { color: var(--ink); }
   /* Each tile keeps its picture's shape: it grows and shrinks in proportion to it, so nothing is cropped. */
   .grid { display: flex; flex-wrap: wrap; gap: 10px; }
   .grid a { flex: var(--a) 1 calc(var(--a) * 150px); aspect-ratio: var(--a); }

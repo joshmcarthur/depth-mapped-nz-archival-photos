@@ -4,7 +4,7 @@ import { createRenderer } from './renderer.js';
 
 const LOOP = 10000, DISSOLVE = 900, REST = 2500;
 const $ = id => document.getElementById(id);
-const { order, scenes } = JSON.parse($('scenes').textContent);
+const { site, order, scenes } = JSON.parse($('scenes').textContent);
 const main = document.querySelector('main'), canvas = $('view'), tiles = $('tiles'), panel = $('data');
 const clamp = x => Math.max(-1, Math.min(1, x));
 const beside = (id, by) => order[(order.indexOf(id) + by + order.length) % order.length];
@@ -15,7 +15,7 @@ $('all').onclick = () => {
   tiles.showModal();
   const here = tiles.querySelector('[aria-current]');
   here?.focus({ preventScroll: true });
-  here?.scrollIntoView({ block: 'center' });
+  here?.scrollIntoView({ block: 'nearest' });
 };
 $('shut').onclick = () => tiles.close();
 
@@ -53,9 +53,9 @@ function describe(id) {
   const { title, date, credit, url, width, height, range, score, invented } = scenes[id];
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
   const parts = [el('strong', { textContent: title, title }), el('span', { textContent: [date, credit].filter(Boolean).join(' · ') })];
-  if (/^https?:/.test(url || '')) parts.push(el('a', { href: url, textContent: 'Record' }));
+  if (/^https?:/.test(url || '')) parts.push(el('a', { href: url, textContent: 'Library record' }));
   $('credit').replaceChildren(...parts);
-  document.title = title;
+  document.title = `${title} · ${site}`;
   canvas.setAttribute('aria-label', title);
   $('prev').href = path(beside(id, -1));
   $('next').href = path(beside(id, 1));
