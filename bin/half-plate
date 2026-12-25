@@ -90,7 +90,7 @@ begin
     parallax = HalfPlate::Parallax.new(store: store, root: DATA_DIR)
     pairs = parallax.pending(store.list(name), limit: options[:limit] || 20, redo_all: options[:redo])
     if pairs.any?
-      puts "#{parallax.call(pairs)} scenes made. Open #{File.join(DATA_DIR, "scenes", "index.html")}"
+      puts "#{parallax.call(pairs)} scenes made. To see them: npm --prefix site run dev"
     elsif parallax.pending(store.list(name), limit: 1, redo_all: true).any?
       puts "Every downloaded photograph in #{name} already has a scene. --redo makes them again."
     else

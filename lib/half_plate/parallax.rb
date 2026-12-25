@@ -61,7 +61,7 @@ module HalfPlate
         return false
       end
 
-      @store.insert("scenes", record_id: result["id"], path: File.join("scenes", result["id"].to_s, "index.html"),
+      @store.insert("scenes", record_id: result["id"], path: File.join("scenes", result["id"].to_s),
         score: result["score"], range: result["range"], invented: result["invented"], made_at: @store.now)
       @log.puts "#{result["id"]}  parallax #{result["score"]}  range #{result["range"]}  #{result["title"]}"
       true

@@ -1,5 +1,4 @@
 // Draws a scene as two displaced meshes: the filled background, then the photograph torn where depth jumps.
-// The mesh and shaders come from parallax/viewer.html.
 const PIVOT = .25;
 // Grow the picture towards the screen's edges, but never so far that less than 80% of it shows either way.
 const CROP = 1.25;

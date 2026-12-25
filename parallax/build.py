@@ -10,10 +10,9 @@
     uv run parallax/build.py photo.jpg out_folder
     uv run parallax/build.py --jobs jobs.json --scenes data/scenes
 
-Each scene folder gets index.html (opens on its own, no server), the pieces it
-was made from, and scene.json. Progress is one JSON object per line on stdout.
+Each scene folder gets the images the site draws it from, and scene.json. Progress is one JSON object per line on stdout.
 """
-import argparse, base64, dataclasses, hashlib, html, json, math, os, sys, urllib.request
+import argparse, dataclasses, hashlib, json, math, os, sys, urllib.request
 from pathlib import Path
 
 import cv2
@@ -116,7 +115,6 @@ class Builder:
         info = {**info, "width": W, "height": H, "range": round(reach, 3), "score": round(score, 3),
                 "invented": round(float(mask.mean()), 3)}
         (out / "scene.json").write_text(json.dumps(info, ensure_ascii=False, indent=2))
-        (out / "index.html").write_text(page(out, info))
         return info
 
 
@@ -190,29 +188,6 @@ def movement(edge, gap):
     return float(min(MAX_RANGE, MAX_REVEALED / share, REACH / widest)), float(sum(jumps) / h)
 
 
-def page(folder, info):
-    def uri(name):
-        kind = "png" if name.endswith("png") else "jpeg"
-        return f"data:image/{kind};base64,{base64.b64encode((folder / name).read_bytes()).decode()}"
-    data = {**info, "images": [uri(n) for n in ("photo.jpg", "depth.png", "back.jpg", "backdepth.png")]}
-    return ((HERE / "viewer.html").read_text()
-            .replace("{{TITLE}}", html.escape(info.get("title") or "Photograph"))
-            .replace("{{DATA}}", json.dumps(data).replace("<", "\\u003c")))
-
-
-def gallery(scenes):
-    """Every scene, most parallax first."""
-    found = []
-    for path in scenes.glob("*/scene.json"):
-        found.append((json.loads(path.read_text()), path.parent.name))
-    found.sort(key=lambda s: -s[0]["score"])
-    cards = "".join(
-        f'<a href="{html.escape(n)}/index.html"><img src="{html.escape(n)}/thumb.jpg" alt="" loading="lazy">'
-        f'<b>{html.escape(i.get("title") or n)}</b><span>{html.escape(str(i.get("date") or "Undated"))} · parallax {i["score"]:.2f} · range {i["range"]:.2f}</span></a>'
-        for i, n in found)
-    (scenes / "index.html").write_text((HERE / "gallery.html").read_text().replace("{{COUNT}}", str(len(found))).replace("{{CARDS}}", cards))
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("photo", nargs="?", type=Path)
@@ -236,8 +211,6 @@ def main():
         except (ValueError, cv2.error, RuntimeError) as e:
             failed += 1
             print(json.dumps({"ok": False, **info, "error": str(e)}, ensure_ascii=False), flush=True)
-    if a.scenes:
-        gallery(a.scenes)
     sys.exit(1 if jobs and failed == len(jobs) else 0)
 
 
