@@ -56,7 +56,24 @@ npm --prefix site run build     # to site/dist
 
 Running or building the site copies every finished scene in `data/scenes/` to `site/public/scenes/`, which is not committed. It also writes `site/src/gallery.json` (not committed either), which names the groups and the photographs in each, in the order they play. Groups come from words in each record's title and description; the words are listed in `site/scripts/sync.mjs`. To leave a photograph out, add its record id to `site/src/skip.json`. You can only build the site on a machine that has the scenes.
 
-It isn't published yet, and the pages ask search engines not to list them.
+The pages ask search engines not to list them.
+
+## Deploy
+
+The site runs on a home server, in a [Caddy](https://caddyserver.com/) container behind a Cloudflare tunnel. The server needs SSH access, `rsync` and Docker Compose 2.23.1 or later.
+
+```sh
+DEPLOY_HOST=myserver bin/deploy
+```
+
+This builds the site on this machine, sends the changed files to `$HOME/$SITE_NAME` on the server and starts a container with the same name. `SITE_NAME` is `nz-archival-photos` unless you set it. The Caddy config is inside `deploy/compose.yml`. The container runs without root, on a read-only filesystem and on a network with no route out.
+
+Two things are set up by hand, once:
+
+1. Connect `cloudflared` to the `nz-archival-photos` Docker network, and point a tunnel hostname at `http://nz-archival-photos:8080`.
+2. Add a Cloudflare cache rule that makes that hostname eligible for cache and follows the server's cache headers.
+
+A scene that is built again can show its old pictures for up to a day. Purge the Cloudflare cache to see it sooner.
 
 ## Request limits
 

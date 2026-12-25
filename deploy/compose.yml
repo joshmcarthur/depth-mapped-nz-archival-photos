@@ -1,0 +1,67 @@
+# bin/deploy copies this to the server with a .env file that sets SITE_NAME.
+name: ${SITE_NAME}
+
+services:
+  web:
+    image: caddy:2-alpine
+    container_name: ${SITE_NAME}
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE] # the caddy binary will not start without it
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+    tmpfs: ["/config:uid=65534,gid=65534", "/data:uid=65534,gid=65534"]
+    volumes:
+      - ./site:/srv:ro
+    # The config travels in a variable: compose cannot copy a file into a read-only container.
+    environment:
+      CADDYFILE: |
+        {
+          admin off
+          auto_https off
+          persist_config off
+        }
+        # Error pages are a separate route, so both import this.
+        (secure) {
+          header {
+            -Server
+            Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            X-Content-Type-Options nosniff
+            X-Frame-Options DENY
+            Referrer-Policy no-referrer
+          }
+        }
+        :8080 {
+          root * /srv
+          encode zstd gzip
+
+          import secure
+
+          # Cloudflare's cache follows these.
+          @pages not path /scenes/*
+          header @pages Cache-Control "public, max-age=300"
+          header /scenes/* Cache-Control "public, max-age=86400"
+
+          @write not method GET HEAD
+          respond @write 405
+
+          file_server
+          handle_errors {
+            import secure
+            rewrite * /404.html
+            file_server
+          }
+        }
+    command:
+      - sh
+      - -c
+      - printf '%s' "$$CADDYFILE" > /config/Caddyfile && exec caddy run --config /config/Caddyfile --adapter caddyfile
+
+# No ports are published and the network has no route out. Connect cloudflared to it.
+networks:
+  default:
+    name: ${SITE_NAME}
+    internal: true
