@@ -1,6 +1,9 @@
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["numpy", "opencv-python-headless", "onnxruntime", "torch>=2.2,<2.10"]
+# dependencies = [
+#   "numpy", "opencv-python-headless", "torch>=2.2,<2.10",
+#   "depth_pro @ git+https://github.com/apple/ml-depth-pro@9e65e4dbe9568d23c546fcec53302b10445e109e",
+# ]
 # ///
 """Turn photographs into parallax scenes.
 
@@ -10,7 +13,7 @@
 Each scene folder gets index.html (opens on its own, no server), the pieces it
 was made from, and scene.json. Progress is one JSON object per line on stdout.
 """
-import argparse, base64, hashlib, html, json, math, os, sys, urllib.request
+import argparse, base64, dataclasses, hashlib, html, json, math, os, sys, urllib.request
 from pathlib import Path
 
 import cv2
@@ -18,18 +21,18 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 MODELS = {
-    "depth_anything_v2_vits.onnx": (
-        "https://github.com/fabio-sim/Depth-Anything-ONNX/releases/download/v2.0.0/depth_anything_v2_vits.onnx",
-        "d2b11a11c1d4a12b47608fa65a17ee9a4c605b55ee1730c8e3b526304f2562be"),
+    "depth_pro.pt": (
+        "https://ml-site.cdn-apple.com/models/depth-pro/depth_pro.pt",
+        "3eb35ca68168ad3d14cb150f8947a4edf85589941661fdb2686259c80685c0ce"),
     "big-lama.pt": (
         "https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt",
         "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9"),
 }
-WORK = 1046          # longest side, in px, for depth and fill. The pixel sizes below assume it.
+WORK = 1046          # longest side, in px, for the fill mask and fill. The pixel sizes below assume it.
 MAX_PHOTO = 2560     # longest side kept in a scene
-REACH = 95           # the furthest behind a foreground edge that gets filled
+REACH = 160          # the furthest behind a foreground edge that gets filled
 MAX_RANGE = 0.5      # camera travel at which cropping gets heavy
-MAX_REVEALED = 0.06  # stop where about this share of the picture would be invented
+MAX_REVEALED = 0.12  # stop where about this share of the picture would be invented
 
 
 def model(name, folder):
@@ -41,7 +44,11 @@ def model(name, folder):
     print(f"Fetching {name}", file=sys.stderr)
     part = path.with_suffix(".part")
     urllib.request.urlretrieve(url, part)
-    if hashlib.sha256(part.read_bytes()).hexdigest() != digest:
+    check = hashlib.sha256()
+    with part.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            check.update(chunk)
+    if check.hexdigest() != digest:
         part.unlink()
         raise SystemExit(f"{name} did not match its checksum")
     part.rename(path)
@@ -50,25 +57,23 @@ def model(name, folder):
 
 class Builder:
     def __init__(self, models):
-        import onnxruntime
         import torch
+        from depth_pro.depth_pro import DEFAULT_MONODEPTH_CONFIG_DICT, create_model_and_transforms
         self.torch = torch
-        self.depth_net = onnxruntime.InferenceSession(model("depth_anything_v2_vits.onnx", models), providers=["CPUExecutionProvider"])
+        device = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
+        config = dataclasses.replace(DEFAULT_MONODEPTH_CONFIG_DICT, checkpoint_uri=model("depth_pro.pt", models))
+        self.depth_net, self.transform = create_model_and_transforms(
+            config=config, device=torch.device(device), precision=torch.float32 if device == "cpu" else torch.float16)
+        self.depth_net.eval()
         self.fill_net = torch.jit.load(model("big-lama.pt", models), map_location="cpu").eval()
 
-    def depth(self, im):
+    def depth(self, photo):
         """Disparity: 0 is infinitely far, 1 the nearest thing in the picture."""
-        x = cv2.resize(im, (518, 518), interpolation=cv2.INTER_AREA)[:, :, ::-1] / 255.0
-        x = ((x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]).transpose(2, 0, 1)[None].astype("f")
-        d = np.squeeze(self.depth_net.run(None, {self.depth_net.get_inputs()[0].name: x})[0])
-        d = cv2.resize(d, im.shape[1::-1], interpolation=cv2.INTER_CUBIC)
-        d = (d - d.min()) / max(float(np.ptp(d)), 1e-6)
-        # The net blurs outlines: snap in-between pixels to whichever side is closer.
-        k = np.ones((7, 7), "u1")
-        for _ in range(2):
-            lo, hi = cv2.erode(d, k), cv2.dilate(d, k)
-            d = np.where(hi - lo > 0.25 * (d + 0.03), np.where(d - lo < hi - d, lo, hi), d).astype("f")
-        return np.clip(cv2.dilate(d, np.ones((3, 3), "u1")), 0, 1)
+        out = self.depth_net.infer(self.transform(cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)))
+        near = 1 / np.maximum(out["depth"].float().cpu().numpy(), 1e-3)
+        lo = near.min()
+        hi = np.percentile(near, 99.8)  # a few very close pixels must not flatten everything else
+        return np.clip((near - lo) / max(float(hi - lo), 1e-6), 0, 1).astype("f")
 
     def fill(self, im, mask):
         h, w = im.shape[:2]
@@ -90,7 +95,10 @@ class Builder:
         H, W = photo.shape[:2]
         k = WORK / max(H, W)
         im = cv2.resize(photo, (round(W * k), round(H * k)), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
-        d = quantise(self.depth(im))
+        full = self.depth(photo)
+        # Widened before shrinking, so that ropes and rods survive into the fill mask.
+        small = cv2.resize(cv2.dilate(full, np.ones((3, 3), "u1")), im.shape[1::-1], interpolation=cv2.INTER_AREA)
+        d = quantise(snap(small))
         mask, behind, edge, gap = hidden(d)
         filled = self.fill(im, mask) if mask.any() else im
         # Fill at working size, but keep every original pixel at full size.
@@ -100,7 +108,8 @@ class Builder:
         out.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(out / "photo.jpg"), photo, [cv2.IMWRITE_JPEG_QUALITY, 90])
         cv2.imwrite(str(out / "back.jpg"), back, [cv2.IMWRITE_JPEG_QUALITY, 86])
-        cv2.imwrite(str(out / "depth.png"), encode(d))
+        # The outlines that show are already sharp. A little widening keeps their edge pixels with them.
+        cv2.imwrite(str(out / "depth.png"), encode(cv2.dilate(full, np.ones((5, 5), "u1"))))
         cv2.imwrite(str(out / "backdepth.png"), encode(behind))
         cv2.imwrite(str(out / "thumb.jpg"), cv2.resize(photo, (480, max(1, round(480 * H / W))), interpolation=cv2.INTER_AREA))
         reach, score = movement(edge, gap)
@@ -109,6 +118,15 @@ class Builder:
         (out / "scene.json").write_text(json.dumps(info, ensure_ascii=False, indent=2))
         (out / "index.html").write_text(page(out, info))
         return info
+
+
+def snap(d):
+    """Depth blurs when it is shrunk: snap in-between pixels to whichever side is closer."""
+    k = np.ones((7, 7), "u1")
+    for _ in range(2):
+        lo, hi = cv2.erode(d, k), cv2.dilate(d, k)
+        d = np.where(hi - lo > 0.25 * (d + 0.03), np.where(d - lo < hi - d, lo, hi), d).astype("f")
+    return np.clip(cv2.dilate(d, np.ones((3, 3), "u1")), 0, 1)
 
 
 def encode(d):

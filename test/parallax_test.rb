@@ -55,6 +55,15 @@ class ParallaxTest < Minitest::Test
     assert_match(/already has a scene/, out)
   end
 
+  def test_reads_non_ascii_titles_when_the_shell_has_no_locale
+    line = 'STDOUT.write(%({"ok":true,"id":1,"score":0.7,"range":0.3,"invented":0.2,"title":"M\xC4\x81ori"}\n).b)'
+    before = Encoding.default_external
+    Encoding.default_external = Encoding::US_ASCII
+    assert_equal 1, parallax([ RbConfig.ruby, "-e", line, "--" ]).call(parallax.pending({}, limit: 1))
+  ensure
+    Encoding.default_external = before
+  end
+
   def test_says_when_uv_is_missing
     error = assert_raises(HalfPlate::Error) { parallax([ "no-such-command" ]).call(parallax.pending({}, limit: 1)) }
     assert_match(/not installed/, error.message)

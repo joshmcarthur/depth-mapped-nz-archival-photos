@@ -36,10 +36,10 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
     <button id="all" aria-label="All photographs" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z" /></svg>
     </button>
-    <a id="prev" href={beside(-1)} aria-label="Previous">‹</a>
+    <a id="prev" href={beside(-1)} aria-label="Previous"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg></a>
     <button id="pause" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path /></svg></button>
-    <a id="next" href={beside(1)} aria-label="Next">›</a>
-    <button id="fit" aria-label="Show the whole picture" hidden>⤢</button>
+    <a id="next" href={beside(1)} aria-label="Next"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg></a>
+    <button id="fit" aria-label="Show the whole picture" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" /></svg></button>
     <button id="nerds" aria-label="Data for nerds" aria-controls="data" aria-expanded="false" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l6.5 3.5L8 8.500L1.500 5zM1.500 8L8 11.500L14.500 8M1.500 11L8 14.500L14.500 11" /></svg>
     </button>
@@ -49,6 +49,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
   </nav>
   <section id="data" aria-labelledby="data-title" hidden>
     <h2 id="data-title">Data for nerds</h2>
+    <button id="data-shut" aria-label="Close">✕</button>
     <div class="modes">
       <button data-mode="photo" aria-pressed="true">Photograph</button>
       <button data-mode="depth" aria-pressed="false">Depth map</button>
@@ -61,7 +62,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
       <dt>Share filled in</dt><dd id="invented"></dd>
       <dt>Size</dt><dd id="size"></dd>
     </dl>
-    <p>Two small machine-learning models do the work: Depth Anything V2 Small for the depth, and LaMa for filling gaps. Move the view and the filled-in bits show up in orange.</p>
+    <p>Two machine-learning models do the work: Apple's Depth Pro for the depth, and LaMa for filling gaps. Move the view and the filled-in bits show up in orange.</p>
   </section>
   <dialog id="tiles" aria-label="All photographs">
     <button id="shut" aria-label="Close">✕</button>
@@ -69,7 +70,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
       <header>
         <h1>{SITE}</h1>
         <p>Old photos you can move around.</p>
-        <p>These photographs are from the Alexander Turnbull Library. A small machine-learning model guesses how far away everything in each one is, so the picture can be pulled apart into layers and you can move around things a little. There's nothing behind them in the original, so a second model, called a 'filler', fills in those gaps based on the surrounding image.</p>
+        <p>These photographs are from the Alexander Turnbull Library. A machine-learning model guesses how far away everything in each one is, so the picture can be pulled apart into layers and you can move around things a little. There's nothing behind them in the original, so a second model, called a 'filler', fills in those gaps based on the surrounding image.</p>
       </header>
       {groups.map(group => (
         <h2>{group.name}</h2>
@@ -128,6 +129,7 @@ const beside = by => `/photo/${order[(order.indexOf(id) + by + order.length) % o
   .idle #player > :not(.orbit, :focus-visible), .idle #credit:not(:focus-within) { opacity: 0; }
   #data { position: fixed; z-index: 1; top: 12px; right: 12px; width: 250px; padding: 14px; border-radius: 8px; background: #100e0ce0; font-size: 12px; }
   #data h2 { margin: 0 0 10px; font: 600 16px/1.2 var(--serif); }
+  #data-shut { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; }
   .modes { display: flex; gap: 2px; }
   .modes button { flex: 1 1 auto; padding: 6px 4px; border-radius: 4px; background: #fff1; }
   .modes [aria-pressed="true"] { background: var(--hot); color: var(--bg); }

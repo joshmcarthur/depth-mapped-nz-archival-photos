@@ -11,9 +11,9 @@ bundle install
 export DIGITALNZ_API_KEY=...   # optional: raises the shared rate limit
 ```
 
-Parallax scenes also need [uv](https://docs.astral.sh/uv/), which installs the Python side by itself. The first run downloads about 300 MB of models, plus PyTorch.
+Parallax scenes also need [uv](https://docs.astral.sh/uv/), which installs the Python side by itself. The first run downloads about 2 GB of models, plus PyTorch.
 
-The site needs Node 22 or later: `npm --prefix site install`.
+The site needs Node 22.13 or later: `npm --prefix site install`.
 
 ## Use
 
@@ -41,7 +41,7 @@ To make a scene from any photograph: `uv run parallax/build.py photo.jpg out_fol
 2. **Store.** `data/corpus.sqlite3` keeps every record whole in `records.raw`; the other columns are copies for searching. "Digitised" means having an `ndha:` identifier. Anything left out keeps only its id and the reason, in `skipped`.
 3. **List.** A list is a saved search, so it grows as the corpus does.
 4. **Download.** The `ndha:IE…` identifier leads to a IIIF manifest, which gives the image address and full size. The `images` table records where each file came from.
-5. **Parallax.** Depth Anything V2 Small estimates depth, LaMa fills in what is hidden behind foreground edges, and `movement` in `build.py` works out how far the viewpoint can shift before too much of the picture is invented. Each scene is one HTML file that opens without a server, with a button that shows the invented areas. `scenes.score` ranks how much parallax there is: aerials and flat views score near zero, foliage scores high.
+5. **Parallax.** Apple's Depth Pro estimates depth, LaMa fills in what is hidden behind foreground edges, and `movement` in `build.py` works out how far the viewpoint can shift before too much of the picture is invented. Each scene is one HTML file that opens without a server, with a button that shows the invented areas. `scenes.score` ranks how much parallax there is: aerials and flat views score near zero, foliage scores high.
 
 Known weak spots: faint halos around dark figures against a pale sky, and plate edges or mounts that `trim` misses, which get read as something close to the camera.
 
@@ -54,7 +54,7 @@ npm --prefix site run dev       # http://localhost:4321
 npm --prefix site run build     # to site/dist
 ```
 
-`site/src/gallery.json` names the groups and the photographs in each, in the order they play. Each one needs a scene in `data/scenes/`; running or building the site copies those scenes to `site/public/scenes/`, which is not committed. So you can only build it on a machine that has the scenes.
+Running or building the site copies every finished scene in `data/scenes/` to `site/public/scenes/`, which is not committed. It also writes `site/src/gallery.json` (not committed either), which names the groups and the photographs in each, in the order they play. Groups come from words in each record's title and description; the words are listed in `site/scripts/sync.mjs`. To leave a photograph out, add its record id to `site/src/skip.json`. You can only build the site on a machine that has the scenes.
 
 It isn't published yet, and the pages ask search engines not to list them.
 

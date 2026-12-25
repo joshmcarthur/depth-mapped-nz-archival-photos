@@ -3,6 +3,8 @@
 import { createRenderer } from './renderer.js';
 
 const LOOP = 10000, DISSOLVE = 900, REST = 2500;
+// A swipe is a quick, mostly sideways flick. Anything slower is a drag, which moves the view.
+const FLICK_MS = 300, FLICK_PX = 50;
 const $ = id => document.getElementById(id);
 const { site, order, scenes } = JSON.parse($('scenes').textContent);
 const main = document.querySelector('main'), canvas = $('view'), tiles = $('tiles'), panel = $('data');
@@ -145,6 +147,19 @@ function controls() {
     play.touched = performance.now();
     pointer = [clamp(e.clientX / canvas.clientWidth * 2 - 1), clamp(1 - e.clientY / canvas.clientHeight * 2)];
   };
+  let start = null;
+  canvas.onpointerdown = e => { start = e.pointerType === 'touch' && e.isPrimary ? e : null; };
+  canvas.onpointercancel = () => { start = null; };
+  canvas.onpointerup = e => {
+    if (!start || e.pointerId !== start.pointerId) return;
+    const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY, quick = e.timeStamp - start.timeStamp < FLICK_MS;
+    start = null;
+    if (!quick || Math.abs(dx) < FLICK_PX || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    // The next picture starts its own orbit, not where the finger left off.
+    play.touched = -Infinity;
+    pointer = null;
+    go(beside(shown, dx < 0 ? 1 : -1), 'pushState');
+  };
   // Plain clicks change the picture in place; anything else is left to the browser.
   addEventListener('click', e => {
     const a = e.target.closest('#prev, #next, .grid a');
@@ -173,6 +188,7 @@ function controls() {
   };
 
   $('nerds').onclick = () => showData(panel.hidden);
+  $('data-shut').onclick = () => { showData(false); $('nerds').focus(); };
   for (const b of panel.querySelectorAll('[data-mode]')) {
     b.onclick = () => setMode(b.dataset.mode);
   }

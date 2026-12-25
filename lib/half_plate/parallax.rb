@@ -38,6 +38,7 @@ module HalfPlate
         args = [ "--jobs", file.path, "--scenes", File.join(@root, "scenes"), "--models", File.join(@root, "models") ]
         Open3.popen2(*@command, *args) do |stdin, stdout, process|
           stdin.close
+          stdout.set_encoding(Encoding::UTF_8) # build.py writes UTF-8 whatever the shell's locale
           stdout.each_line { |line| made += 1 if record(JSON.parse(line)) }
           raise Error, "The parallax script failed" unless process.value.success?
         end

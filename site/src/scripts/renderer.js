@@ -15,10 +15,10 @@ const FS = `#version 300 es
 precision highp float;in vec2 t;in float d;uniform sampler2D img,dep,front;uniform float cut,fade,map,tint;out vec4 o;
 vec3 heat(float x){return clamp(vec3(1.6*x+.08,1.7*x-.45,.35+.9*x-2.4*x*x+1.2*x*x*x),0.,1.);}
 float depthAt(vec2 v){float s=texture(dep,v).r;return s*s;}
-void main(){vec2 e=2.5/vec2(textureSize(dep,0));
+void main(){vec2 n=vec2(textureSize(dep,0)),e=2.5*max(1.,max(n.x,n.y)/1046.)/n;
 if(cut>0.){float a=depthAt(t+vec2(e.x,0)),b=depthAt(t-vec2(e.x,0)),c=depthAt(t+vec2(0,e.y)),f=depthAt(t-vec2(0,e.y));
  float hi=max(max(a,b),max(c,f)),lo=min(min(a,b),min(c,f));if(hi-lo>.3*hi&&hi-lo>.03&&d<hi*.97)discard;}
-vec3 col=mix(texture(img,t).rgb,heat(pow(d,.45)),map);
+vec3 col=mix(texture(img,t).rgb,heat(pow(depthAt(t),.45)),map);
 if(tint>0.){float s=texture(front,t).r;col=mix(col,vec3(.94,.6,.1),.6*smoothstep(.004,.02,s*s-d));}
 o=vec4(col*fade,fade);}`;
 
