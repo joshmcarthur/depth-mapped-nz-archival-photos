@@ -66,11 +66,11 @@ The site runs on a home server, in a [Caddy](https://caddyserver.com/) container
 DEPLOY_HOST=myserver bin/deploy
 ```
 
-This builds the site on this machine, sends the changed files to `$HOME/$SITE_NAME` on the server and starts a container with the same name. `SITE_NAME` is `nz-archival-photos` unless you set it. The Caddy config is inside `deploy/compose.yml`. The container runs without root, on a read-only filesystem and on a network with no route out.
+This builds the site on this machine, sends the changed files to `$HOME/$SITE_NAME` on the server and starts a container with the same name. `SITE_NAME` is `nz-archival-photos` unless you set it. The container also joins the network that `cloudflared` is on: set `CLOUDFLARE_NETWORK` if that is not `cloudflare_default`. The Caddy config is inside `deploy/compose.yml`. The container runs without root, on a read-only filesystem with no published ports.
 
-Two things are set up by hand, once:
+Two things are set up by hand, once, in Cloudflare:
 
-1. Connect `cloudflared` to the `nz-archival-photos` Docker network, and point a tunnel hostname at `http://nz-archival-photos:8080`.
+1. Point a tunnel hostname at `http://nz-archival-photos:8080`.
 2. Add a Cloudflare cache rule that makes that hostname eligible for cache and follows the server's cache headers.
 
 A scene that is built again can show its old pictures for up to a day. Purge the Cloudflare cache to see it sooner.

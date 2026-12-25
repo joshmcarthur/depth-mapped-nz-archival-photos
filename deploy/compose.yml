@@ -1,4 +1,4 @@
-# bin/deploy copies this to the server with a .env file that sets SITE_NAME.
+# bin/deploy copies this to the server with a .env file that sets SITE_NAME and CLOUDFLARE_NETWORK.
 name: ${SITE_NAME}
 
 services:
@@ -13,6 +13,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
     pids_limit: 100
+    networks: [default, cloudflare]
     tmpfs: ["/config:uid=65534,gid=65534", "/data:uid=65534,gid=65534"]
     volumes:
       - ./site:/srv:ro
@@ -60,8 +61,11 @@ services:
       - -c
       - printf '%s' "$$CADDYFILE" > /config/Caddyfile && exec caddy run --config /config/Caddyfile --adapter caddyfile
 
-# No ports are published and the network has no route out. Connect cloudflared to it.
+# No ports are published. The site's own network has no route out, but the tunnel's network may.
 networks:
   default:
     name: ${SITE_NAME}
     internal: true
+  cloudflare:
+    name: ${CLOUDFLARE_NETWORK}
+    external: true
