@@ -18,9 +18,9 @@ p{margin:14px 0 0;color:var(--soft);font-size:15px;max-width:68ch}
 <canvas id="view" role="img"></canvas>
 <main>
 <div class="row">
-<button id="fill" aria-pressed="false">Show AI-filled areas</button><button id="map" aria-pressed="false">Depth map</button>
+<button id="fill" aria-pressed="false">Show filled-in areas</button><button id="map" aria-pressed="false">Depth map</button>
 </div>
-<p id="msg">Drag the photo to shift your viewpoint. Moving uncovers ground the camera never saw, which AI has filled in. Depth is an AI estimate, not measured.</p>
+<p id="msg">Drag the photo to move your viewpoint. There's nothing behind things in the original photo, so a machine-learning model has filled in those gaps based on the surrounding image. Another model estimates the distances. They aren't measured.</p>
 <p id="credit"></p>
 </main>
 <script id="data" type="application/json">{{DATA}}</script>

@@ -11,7 +11,7 @@ bundle install
 export DIGITALNZ_API_KEY=...   # optional: raises the shared rate limit
 ```
 
-Parallax scenes also need [uv](https://docs.astral.sh/uv/), which installs the Python side by itself. The first run downloads about 2 GB of models, plus PyTorch.
+Parallax scenes also need [uv](https://docs.astral.sh/uv/), which installs Python and its packages for you. The first run downloads about 2 GB of models, plus PyTorch.
 
 The site needs Node 22.13 or later: `npm --prefix site install`.
 
@@ -27,7 +27,7 @@ bin/half-plate download streets --limit 20       # 20 at random, 2,048px wide
 bin/half-plate parallax streets                  # then open data/scenes/index.html
 ```
 
-**Crawl.** By default this takes every dated Turnbull image that has been digitised, except aerials and works of art (which are mostly political cartoons). That is about 250,000 records to read and roughly 2,600 requests, so allow a few hours, and about 1 GB of disk. You can stop whenever you like, and the same command carries on. Add `--free-only`, `--with-aerials`, `--with-art` or `--text "Rimutaka Incline"` to change what is read; each combination is its own crawl. `--restart` reads everything again.
+**Crawl.** By default this takes every dated Turnbull image that has been digitised, except aerials and works of art (which are mostly political cartoons). That is about 250,000 records to read and roughly 2,600 requests, so allow a few hours, and about 1 GB of disk. You can stop whenever you like; run the same command to carry on. Add `--free-only`, `--with-aerials`, `--with-art` or `--text "Rimutaka Incline"` to change what is read; each combination is its own crawl. `--restart` reads everything again.
 
 **Download.** Picks at random from the list, passing over what you already have. `--in-order` goes by date instead. `--width max` asks for full size. Items with several images give only the first unless you pass `--all-pages`.
 
@@ -41,13 +41,13 @@ To make a scene from any photograph: `uv run parallax/build.py photo.jpg out_fol
 2. **Store.** `data/corpus.sqlite3` keeps every record whole in `records.raw`; the other columns are copies for searching. "Digitised" means having an `ndha:` identifier. Anything left out keeps only its id and the reason, in `skipped`.
 3. **List.** A list is a saved search, so it grows as the corpus does.
 4. **Download.** The `ndha:IE…` identifier leads to a IIIF manifest, which gives the image address and full size. The `images` table records where each file came from.
-5. **Parallax.** Apple's Depth Pro estimates depth, LaMa fills in what is hidden behind foreground edges, and `movement` in `build.py` works out how far the viewpoint can shift before too much of the picture is invented. Each scene is one HTML file that opens without a server, with a button that shows the invented areas. `scenes.score` ranks how much parallax there is: aerials and flat views score near zero, foliage scores high.
+5. **Parallax.** Apple's Depth Pro estimates how far away everything is, and LaMa fills in the areas hidden behind things in the foreground. `movement` in `build.py` then limits how far the viewpoint can shift, so that not too much of the picture is made up. Each scene is one HTML file that opens without a server, with a button that shows the invented areas. `scenes.score` records how much parallax a scene has. Aerials and flat views score near zero, and foliage scores high.
 
-Known weak spots: faint halos around dark figures against a pale sky, and plate edges or mounts that `trim` misses, which get read as something close to the camera.
+Two things still go wrong. Dark figures against a pale sky can get faint halos, and any plate edge or mount that `trim` misses is read as something close to the camera.
 
 ## The site
 
-`site/` holds a static [Astro](https://astro.build/) site. Each photograph fills the page and drifts slowly in a small loop. A button opens thumbnails of the rest.
+`site/` holds a static [Astro](https://astro.build/) site. Each photograph fills the page and moves slowly in a small loop. A button opens thumbnails of the rest.
 
 ```sh
 npm --prefix site run dev       # http://localhost:4321
@@ -61,7 +61,7 @@ It isn't published yet, and the pages ask search engines not to list them.
 ## Request limits
 
 - One request at a time, a second apart, with a user agent that says who is asking.
-- One refused item is noted and passed over. Three refusals in a row, or being asked to slow down, stops the run. Leave it a while rather than working around it.
+- One refused item is noted and passed over. Three refusals in a row, or being asked to slow down, stops the run. If that happens, wait a while before you try again. Don't work around it.
 
 ## Tests
 
