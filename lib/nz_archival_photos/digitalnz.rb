@@ -1,7 +1,7 @@
 require "json"
 require "uri"
 
-module HalfPlate
+module NzArchivalPhotos
   # DigitalNZ search API. Works without a key; a key raises the shared rate limit.
   class Digitalnz
     URL = "https://api.digitalnz.org/v3/records.json".freeze

@@ -14,7 +14,7 @@ class DownloaderTest < Minitest::Test
   def http = @http ||= FakeHttp.new { |url| url.end_with?("/manifest") ? response(fixture("manifest.json")) : response(JPEG, type: "image/jpeg") }
 
   def download(http, **options)
-    HalfPlate::Downloader.new(store: store, root: @root, iiif: HalfPlate::Iiif.new(http: http), log: StringIO.new).call(store.search({}), **options)
+    NzArchivalPhotos::Downloader.new(store: store, root: @root, iiif: NzArchivalPhotos::Iiif.new(http: http), log: StringIO.new).call(store.search({}), **options)
   end
 
   def test_downloads_at_the_asked_width_and_records_it
@@ -41,7 +41,7 @@ class DownloaderTest < Minitest::Test
   def test_refusals_in_a_row_stop_the_run_and_blame_no_item
     (2..6).each { |id| store.save(record(id: id, dc_identifier: [ "ndha:IE#{id}" ])) }
     wall = FakeHttp.new { response("<html>", type: "text/html") }
-    assert_raises(HalfPlate::Blocked) { download(wall) }
+    assert_raises(NzArchivalPhotos::Blocked) { download(wall) }
     assert_equal 3, wall.urls.size
     assert_empty Dir.glob("#{@root}/**/*.jpg")
     assert_equal 6, store.search({}, without_width: 2048).size
@@ -55,7 +55,7 @@ class DownloaderTest < Minitest::Test
   end
 
   def test_slowing_down_when_asked
-    assert_raises(HalfPlate::Blocked) { download(FakeHttp.new { response("", status: 429) }) }
+    assert_raises(NzArchivalPhotos::Blocked) { download(FakeHttp.new { response("", status: 429) }) }
   end
 
   def test_one_missing_item_does_not_stop_the_rest

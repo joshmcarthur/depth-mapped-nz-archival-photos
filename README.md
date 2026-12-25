@@ -1,8 +1,6 @@
-# half-plate
+# nz-archival-photos
 
 A local, searchable corpus of historical photographs from the Alexander Turnbull Library, and a way to download chosen ones at high resolution.
-
-Named for the half-plate negatives (4¾ × 6½ inches) that make up much of the collection.
 
 ## Set up
 
@@ -18,13 +16,13 @@ The site needs Node 22.13 or later: `npm --prefix site install`.
 ## Use
 
 ```sh
-bin/half-plate crawl --pages 20                  # a random sample
-bin/half-plate stats
-bin/half-plate search --text "Lambton Quay" --to 1940
+bin/nz-archival-photos crawl --pages 20                  # a random sample
+bin/nz-archival-photos stats
+bin/nz-archival-photos search --text "Lambton Quay" --to 1940
 
-bin/half-plate list streets --text street --from 1900 --to 1940
-bin/half-plate download streets --limit 20       # 20 at random, 2,048px wide
-bin/half-plate parallax streets                  # then see them on the site, below
+bin/nz-archival-photos list streets --text street --from 1900 --to 1940
+bin/nz-archival-photos download streets --limit 20       # 20 at random, 2,048px wide
+bin/nz-archival-photos parallax streets                  # then see them on the site, below
 ```
 
 **Crawl.** By default this takes every dated Turnbull image that has been digitised, except aerials and works of art (which are mostly political cartoons). That is about 250,000 records to read and roughly 2,600 requests, so allow a few hours, and about 1 GB of disk. You can stop whenever you like; run the same command to carry on. Add `--free-only`, `--with-aerials`, `--with-art` or `--text "Rimutaka Incline"` to change what is read; each combination is its own crawl. `--restart` reads everything again.

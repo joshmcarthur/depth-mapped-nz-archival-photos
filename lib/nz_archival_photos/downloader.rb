@@ -1,7 +1,7 @@
 require "json"
 require "fileutils"
 
-module HalfPlate
+module NzArchivalPhotos
   class Downloader
     # A restricted item is refused on its own. Several in a row means it is us.
     MAX_REFUSALS = 3

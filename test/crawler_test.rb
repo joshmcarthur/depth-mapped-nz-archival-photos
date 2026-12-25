@@ -22,7 +22,7 @@ class CrawlerTest < Minitest::Test
     def count(filters) = matching(filters).size
 
     def page(filters, number)
-      raise "beyond the page limit" if number > HalfPlate::Digitalnz::MAX_PAGE
+      raise "beyond the page limit" if number > NzArchivalPhotos::Digitalnz::MAX_PAGE
 
       @pages += 1
       { "results" => matching(filters).each_slice(100).to_a[number - 1] || [] }
@@ -36,7 +36,7 @@ class CrawlerTest < Minitest::Test
   end
 
   def crawl(api, skip_formats: [], **options)
-    HalfPlate::Crawler.new(store: store, api: api, log: @log = StringIO.new, skip_formats: skip_formats).call({}, **options)
+    NzArchivalPhotos::Crawler.new(store: store, api: api, log: @log = StringIO.new, skip_formats: skip_formats).call({}, **options)
   end
 
   def test_reads_every_dated_record_past_the_page_limit_and_reports_the_rest
@@ -78,8 +78,8 @@ class CrawlerTest < Minitest::Test
   def test_a_failure_part_way_loses_no_pages
     api = FakeApi.new(make(300, 1, "1955"))
     calls = 0
-    api.define_singleton_method(:page) { |f, n| (calls += 1) == 2 ? raise(HalfPlate::Blocked, "no") : super(f, n) }
-    assert_raises(HalfPlate::Blocked) { crawl(api) }
+    api.define_singleton_method(:page) { |f, n| (calls += 1) == 2 ? raise(NzArchivalPhotos::Blocked, "no") : super(f, n) }
+    assert_raises(NzArchivalPhotos::Blocked) { crawl(api) }
     crawl(api)
     assert_equal 300, store.count
   end

@@ -2,7 +2,7 @@ require "json"
 require "open3"
 require "tempfile"
 
-module HalfPlate
+module NzArchivalPhotos
   # Hands downloaded photographs to parallax/build.py and records what comes back.
   class Parallax
     SCRIPT = File.expand_path("../../parallax/build.py", __dir__)
@@ -32,7 +32,7 @@ module HalfPlate
       return 0 if pairs.empty?
 
       made = 0
-      Tempfile.create([ "half-plate", ".json" ]) do |file|
+      Tempfile.create([ "nz-archival-photos", ".json" ]) do |file|
         file.write(JSON.generate(pairs.map { |record, image| job(record, image) }))
         file.flush
         args = [ "--jobs", file.path, "--scenes", File.join(@root, "scenes"), "--models", File.join(@root, "models") ]

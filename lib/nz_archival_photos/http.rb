@@ -1,7 +1,7 @@
 require "net/http"
 require "uri"
 
-module HalfPlate
+module NzArchivalPhotos
   # One request at a time, with a pause before each one.
   class Http
     Response = Struct.new(:status, :body, :content_type)

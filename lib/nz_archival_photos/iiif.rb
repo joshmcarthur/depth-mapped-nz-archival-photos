@@ -1,6 +1,6 @@
 require "json"
 
-module HalfPlate
+module NzArchivalPhotos
   # The National Library's IIIF service: a manifest lists an item's images.
   class Iiif
     BASE = "https://ndhadeliver.natlib.govt.nz/delivery/iiif/presentation/3".freeze

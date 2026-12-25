@@ -2,7 +2,7 @@ require "sqlite3"
 require "json"
 require "fileutils"
 
-module HalfPlate
+module NzArchivalPhotos
   # The corpus. `records.raw` is the whole DigitalNZ record, untouched; the
   # other columns are copies of parts of it, for searching.
   class Store

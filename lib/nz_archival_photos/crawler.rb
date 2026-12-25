@@ -1,6 +1,6 @@
 require "json"
 
-module HalfPlate
+module NzArchivalPhotos
   # Walks every record matching `filters`. A search can only be paged so far, so
   # it is cut into ranges of years small enough to read whole.
   #

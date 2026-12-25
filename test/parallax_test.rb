@@ -27,7 +27,7 @@ class ParallaxTest < Minitest::Test
   def teardown = FileUtils.remove_entry(@root)
 
   def parallax(command = [ RbConfig.ruby, "-e", FAKE, "--" ])
-    HalfPlate::Parallax.new(store: store, root: @root, command: command, log: StringIO.new)
+    NzArchivalPhotos::Parallax.new(store: store, root: @root, command: command, log: StringIO.new)
   end
 
   def test_makes_scenes_from_downloaded_photographs_once
@@ -43,14 +43,14 @@ class ParallaxTest < Minitest::Test
     data = File.join(@root, "data")
     FileUtils.mkdir_p(data)
     FileUtils.cp(File.join(@root, "1.jpg"), data)
-    saved = HalfPlate::Store.new(File.join(data, "corpus.sqlite3"))
+    saved = NzArchivalPhotos::Store.new(File.join(data, "corpus.sqlite3"))
     saved.save(record(id: 1))
     saved.insert("images", record_id: 1, ie_id: "IE1", position: 1, requested_width: "2048", url: "u", path: "1.jpg", bytes: 1, downloaded_at: "now")
     saved.insert("scenes", record_id: 1, path: "p", score: 0.7, range: 0.3, invented: 0.2, made_at: "now")
     saved.save_list("all", { from: 0 })
 
-    bin = File.expand_path("../bin/half-plate", __dir__)
-    out, status = Open3.capture2e({ "HALF_PLATE_DATA" => data }, RbConfig.ruby, bin, "parallax", "all")
+    bin = File.expand_path("../bin/nz-archival-photos", __dir__)
+    out, status = Open3.capture2e({ "NZ_ARCHIVAL_PHOTOS_DATA" => data }, RbConfig.ruby, bin, "parallax", "all")
     assert status.success?, out
     assert_match(/already has a scene/, out)
   end
@@ -65,7 +65,7 @@ class ParallaxTest < Minitest::Test
   end
 
   def test_says_when_uv_is_missing
-    error = assert_raises(HalfPlate::Error) { parallax([ "no-such-command" ]).call(parallax.pending({}, limit: 1)) }
+    error = assert_raises(NzArchivalPhotos::Error) { parallax([ "no-such-command" ]).call(parallax.pending({}, limit: 1)) }
     assert_match(/not installed/, error.message)
   end
 end

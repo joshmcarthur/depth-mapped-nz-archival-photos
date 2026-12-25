@@ -3,7 +3,7 @@ require "test_helper"
 class DigitalnzTest < Minitest::Test
   include Fixtures
 
-  def api(http, key: nil) = HalfPlate::Digitalnz.new(http: http, api_key: key, sleeper: ->(s) { (@waits ||= []) << s })
+  def api(http, key: nil) = NzArchivalPhotos::Digitalnz.new(http: http, api_key: key, sleeper: ->(s) { (@waits ||= []) << s })
 
   def test_builds_the_query
     http = FakeHttp.new { response('{"search":{"result_count":3,"results":[]}}') }
@@ -19,10 +19,10 @@ class DigitalnzTest < Minitest::Test
   end
 
   def test_gives_up_when_still_limited
-    assert_raises(HalfPlate::Blocked) { api(FakeHttp.new { response("", status: 403) }).count({}) }
+    assert_raises(NzArchivalPhotos::Blocked) { api(FakeHttp.new { response("", status: 403) }).count({}) }
   end
 
   def test_a_web_page_is_not_results
-    assert_raises(HalfPlate::Blocked) { api(FakeHttp.new { response("<html>") }).count({}) }
+    assert_raises(NzArchivalPhotos::Blocked) { api(FakeHttp.new { response("<html>") }).count({}) }
   end
 end

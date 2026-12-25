@@ -58,7 +58,7 @@ class StoreTest < Minitest::Test
       old = SQLite3::Database.new(path)
       old.execute_batch("CREATE TABLE skipped (id INTEGER PRIMARY KEY); INSERT INTO skipped VALUES (7); CREATE TABLE slices (crawl TEXT);")
       old.close
-      upgraded = HalfPlate::Store.new(path)
+      upgraded = NzArchivalPhotos::Store.new(path)
       upgraded.save(record("flickr_record.json"))
       assert_equal [ "not digitised", "not digitised" ], upgraded.db.execute("SELECT reason FROM skipped").map { |r| r["reason"] }
     end
@@ -68,6 +68,6 @@ class StoreTest < Minitest::Test
     store.save(record)
     store.save_list("islands", { text: "island" })
     assert_equal 1, store.count(store.list("islands"))
-    assert_raises(HalfPlate::Error) { store.list("nope") }
+    assert_raises(NzArchivalPhotos::Error) { store.list("nope") }
   end
 end

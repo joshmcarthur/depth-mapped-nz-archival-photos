@@ -1,19 +1,19 @@
 #!/usr/bin/env ruby
 require "bundler/setup"
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
-require "half_plate"
+require "nz_archival_photos"
 require "optparse"
 
 $stdout.sync = true
-DATA_DIR = ENV.fetch("HALF_PLATE_DATA", File.expand_path("../data", __dir__))
+DATA_DIR = ENV.fetch("NZ_ARCHIVAL_PHOTOS_DATA", File.expand_path("../data", __dir__))
 USAGE = <<~TEXT
-  half-plate crawl [--free-only] [--with-aerials] [--with-art] [--text WORDS] [--pages N] [--restart]
-  half-plate stats
-  half-plate search [filters] [--limit N]
-  half-plate list NAME [filters]      save a search as a list (no filters: show it)
-  half-plate lists
-  half-plate download NAME [--limit N] [--width PX|max] [--in-order] [--all-pages]
-  half-plate parallax NAME [--limit N] [--redo]
+  nz-archival-photos crawl [--free-only] [--with-aerials] [--with-art] [--text WORDS] [--pages N] [--restart]
+  nz-archival-photos stats
+  nz-archival-photos search [filters] [--limit N]
+  nz-archival-photos list NAME [filters]      save a search as a list (no filters: show it)
+  nz-archival-photos lists
+  nz-archival-photos download NAME [--limit N] [--width PX|max] [--in-order] [--all-pages]
+  nz-archival-photos parallax NAME [--limit N] [--redo]
 
   Filters: --text WORDS --from YEAR --to YEAR --format TEXT --not-format TEXT --usage TEXT
 TEXT
@@ -46,18 +46,18 @@ end
 
 begin
   command, name = parser.parse(ARGV)
-  store = HalfPlate::Store.new(File.join(DATA_DIR, "corpus.sqlite3"))
+  store = NzArchivalPhotos::Store.new(File.join(DATA_DIR, "corpus.sqlite3"))
 
   case command
   when "crawl"
-    filters = HalfPlate::Crawler::TURNBULL.dup
-    filters.merge!(HalfPlate::Crawler::FREE_TO_USE) if options[:free_only]
+    filters = NzArchivalPhotos::Crawler::TURNBULL.dup
+    filters.merge!(NzArchivalPhotos::Crawler::FREE_TO_USE) if options[:free_only]
     filters["text"] = query[:text] if query[:text]
-    filters.merge!(HalfPlate::Crawler::NOT_ART) unless options[:art]
+    filters.merge!(NzArchivalPhotos::Crawler::NOT_ART) unless options[:art]
     skip_formats = []
     skip_formats << "aerial" unless options[:aerials]
     skip_formats << "cartoon" unless options[:art]
-    result = HalfPlate::Crawler.new(store: store, skip_formats: skip_formats).call(filters, max_pages: options[:pages], restart: options[:restart])
+    result = NzArchivalPhotos::Crawler.new(store: store, skip_formats: skip_formats).call(filters, max_pages: options[:pages], restart: options[:restart])
     puts "#{result[:stored]} stored, #{result[:skipped]} skipped, #{result[:pages]} pages"
     puts result[:finished] ? "Crawl complete." : "Not finished: run the same command to carry on."
   when "stats"
@@ -83,11 +83,11 @@ begin
     abort USAGE unless name
     width = options[:width] || "2048"
     records = store.search(store.list(name), limit: options[:limit] || 20, shuffle: !options[:in_order], without_width: options[:all_pages] ? nil : width)
-    saved = HalfPlate::Downloader.new(store: store, root: DATA_DIR).call(records, width: width, all_pages: options[:all_pages])
+    saved = NzArchivalPhotos::Downloader.new(store: store, root: DATA_DIR).call(records, width: width, all_pages: options[:all_pages])
     puts "#{saved} images saved in #{File.join(DATA_DIR, "images")}"
   when "parallax"
     abort USAGE unless name
-    parallax = HalfPlate::Parallax.new(store: store, root: DATA_DIR)
+    parallax = NzArchivalPhotos::Parallax.new(store: store, root: DATA_DIR)
     pairs = parallax.pending(store.list(name), limit: options[:limit] || 20, redo_all: options[:redo])
     if pairs.any?
       puts "#{parallax.call(pairs)} scenes made. To see them: npm --prefix site run dev"
@@ -99,7 +99,7 @@ begin
   else
     abort USAGE
   end
-rescue HalfPlate::Error, OptionParser::ParseError => e
+rescue NzArchivalPhotos::Error, OptionParser::ParseError => e
   abort e.message
 rescue Interrupt
   abort "\nStopped. Run the same command to carry on."
