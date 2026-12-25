@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.."
 npm --prefix site run build
 ssh "$DEPLOY_HOST" "mkdir -p $SITE_NAME/site && printf '%s\\n' SITE_NAME=$SITE_NAME CLOUDFLARE_NETWORK=$CLOUDFLARE_NETWORK > $SITE_NAME/.env"
 # Every build gets new file times, so compare contents to send only what changed.
-rsync -az --checksum --delete site/dist/ "$DEPLOY_HOST:$SITE_NAME/site/"
+rsync -az --checksum --delete --progress site/dist/ "$DEPLOY_HOST:$SITE_NAME/site/"
 scp -q deploy/compose.yml "$DEPLOY_HOST:$SITE_NAME/"
 # A change to the inline Caddy config is only certain to apply to a new container.
 ssh "$DEPLOY_HOST" "cd $SITE_NAME && docker compose up -d --force-recreate"
